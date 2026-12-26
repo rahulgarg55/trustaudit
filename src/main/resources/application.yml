@@ -1,0 +1,33 @@
+server:
+  port: ${PORT:8080}
+  compression:
+    enabled: true
+    mime-types: text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json,image/svg+xml
+
+spring:
+  application:
+    name: trustaudit
+  datasource:
+    url: ${TRUSTAUDIT_DB_URL:jdbc:h2:file:./data/trustaudit;DB_CLOSE_DELAY=-1;MODE=PostgreSQL}
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  sql:
+    init:
+      mode: always
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+trustaudit:
+  free-daily-limit: ${TRUSTAUDIT_FREE_DAILY_LIMIT:25}
+  pro-daily-limit: ${TRUSTAUDIT_PRO_DAILY_LIMIT:1000}
+  fetch-timeout-ms: ${TRUSTAUDIT_FETCH_TIMEOUT_MS:7000}
+  max-body-bytes: ${TRUSTAUDIT_MAX_BODY_BYTES:1572864}
+  default-n8n-webhook-url: ${N8N_WEBHOOK_URL:}

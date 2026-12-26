@@ -1,0 +1,108 @@
+{
+  "name": "TrustAudit Real-Time Drift Webhook Router",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "trustaudit-drift",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-trigger-1",
+      "name": "TrustAudit Drift Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.body.score }}",
+              "operation": "smaller",
+              "value2": 70
+            }
+          ]
+        }
+      },
+      "id": "severity-check-1",
+      "name": "Critical Score < 70?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "msg-critical",
+              "name": "notificationText",
+              "value": "={{ 'CRITICAL: ' + $json.body.domain + ' dropped to ' + $json.body.score + '/100 (' + $json.body.grade + '). Reasons: ' + ($json.body.reasons || []).join('; ') }}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "format-critical-1",
+      "name": "Format Critical Escalation",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [740, 220]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "msg-warn",
+              "name": "notificationText",
+              "value": "={{ 'WARNING: ' + $json.body.domain + ' compliance drift (' + $json.body.score + '/100). Reasons: ' + ($json.body.reasons || []).join('; ') }}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "format-warn-1",
+      "name": "Format Warning Digest",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [740, 380]
+    }
+  ],
+  "connections": {
+    "TrustAudit Drift Webhook": {
+      "main": [
+        [
+          {
+            "node": "Critical Score < 70?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Critical Score < 70?": {
+      "main": [
+        [
+          {
+            "node": "Format Critical Escalation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Warning Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

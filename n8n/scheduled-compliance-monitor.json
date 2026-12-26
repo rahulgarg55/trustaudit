@@ -1,0 +1,103 @@
+{
+  "name": "TrustAudit Scheduled Compliance & SSL Expiry Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger-1",
+      "name": "Daily Compliance Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.TRUSTAUDIT_BASE_URL || 'http://localhost:8080') + '/api/v1/watches/run-due?force=true' }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "http-sweep-1",
+      "name": "Run TrustAudit Watch Sweep",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.alertsTriggered }}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "id": "if-alerts-1",
+      "name": "Alerts Triggered?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [740, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = $input.first().json.results || [];\nconst alerts = results.filter(r => r.alertTriggered);\nreturn alerts.map(a => ({\n  json: {\n    domain: a.domain,\n    score: a.score,\n    grade: a.grade,\n    tlsDaysRemaining: a.tlsDaysRemaining,\n    reasons: (a.alertReasons || []).join(' | '),\n    headline: `TrustAudit Alert: ${a.domain} scored ${a.score}/100 (${a.grade})`\n  }\n}));"
+      },
+      "id": "format-alerts-1",
+      "name": "Extract Alerted Domains",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 220]
+    }
+  ],
+  "connections": {
+    "Daily Compliance Schedule": {
+      "main": [
+        [
+          {
+            "node": "Run TrustAudit Watch Sweep",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run TrustAudit Watch Sweep": {
+      "main": [
+        [
+          {
+            "node": "Alerts Triggered?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerts Triggered?": {
+      "main": [
+        [
+          {
+            "node": "Extract Alerted Domains",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

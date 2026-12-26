@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: trustaudit
+    runtime: docker
+    plan: free
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: JAVA_OPTS
+        value: -Xmx320m -Xms64m -XX:+UseG1GC
+      - key: TRUSTAUDIT_FREE_DAILY_LIMIT
+        value: 25
+      - key: TRUSTAUDIT_PRO_DAILY_LIMIT
+        value: 1000
+      - key: ALLOW_LOCAL_WEBHOOKS
+        value: false

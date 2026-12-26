@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TrustAudit — Website TLS, Security Headers, Tracker & Privacy Auditor</title>
+    <meta name="description" content="Audit any website's TLS certificate, HTTP security headers, third-party trackers, cookie hygiene, and privacy compliance in seconds. Built on Java 8 with n8n drift automation.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="bg-orb orb-1"></div>
+<div class="bg-orb orb-2"></div>
+
+<header class="topbar">
+    <div class="container topbar-inner">
+        <a href="#" class="brand" id="brandHome">
+            <span class="brand-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <path d="m9 12 2 2 4-4"/>
+                </svg>
+            </span>
+            <span class="brand-name">TrustAudit</span>
+            <span class="brand-pill">Java 8</span>
+        </a>
+
+        <nav class="nav-tabs" aria-label="Primary Navigation">
+            <button class="nav-btn active" data-tab="scanner">Live Scanner</button>
+            <button class="nav-btn" data-tab="watchlist">Drift &amp; Watchlist</button>
+            <button class="nav-btn" data-tab="n8n">n8n Automation</button>
+            <button class="nav-btn" data-tab="pricing">Pricing &amp; API</button>
+        </nav>
+
+        <div class="topbar-actions">
+            <span class="api-pill" id="activeKeyBadge" title="Active API key for scans">Free Web Tier</span>
+            <button class="icon-btn" id="themeToggle" aria-label="Toggle light or dark theme" title="Toggle theme">
+                <span id="themeIcon">Light</span>
+            </button>
+        </div>
+    </div>
+</header>
+
+<main class="container main-wrap">
+    <!-- TAB 1: LIVE SCANNER -->
+    <section id="tab-scanner" class="tab-panel active">
+        <div class="hero">
+            <div class="hero-kicker">Real-Time TLS &bull; Security Headers &bull; Privacy &amp; Supply Chain</div>
+            <h1>Audit any website's trust &amp; compliance posture in seconds.</h1>
+            <p class="hero-sub">
+                Inspect live X.509 certificates, cipher suites, HTTP security headers, third-party ad/analytics trackers,
+                cookie hygiene, and SRI supply-chain risk — plus generate copy-paste server fixes and SVG trust badges.
+            </p>
+
+            <form id="auditForm" class="scan-bar" novalidate>
+                <div class="scan-input-wrap">
+                    <span class="scan-prefix">https://</span>
+                    <input type="text" id="urlInput" placeholder="stripe.com or https://example.com" autocomplete="url" required>
+                </div>
+                <label class="deep-toggle" title="Also check /robots.txt and /.well-known/security.txt">
+                    <input type="checkbox" id="deepCheckInput" checked>
+                    <span>Deep probe</span>
+                </label>
+                <button type="submit" class="btn btn-primary" id="scanSubmitBtn">
+                    <span class="btn-label">Run Live Audit</span>
+                </button>
+            </form>
+
+            <div class="preset-row">
+                <span class="preset-label">Try live targets:</span>
+                <button type="button" class="preset-chip" data-url="https://example.com">example.com</button>
+                <button type="button" class="preset-chip" data-url="https://github.com">github.com</button>
+                <button type="button" class="preset-chip" data-url="https://stripe.com">stripe.com</button>
+                <button type="button" class="preset-chip" data-url="https://cloudflare.com">cloudflare.com</button>
+            </div>
+
+            <div id="scanError" class="alert alert-error hidden" role="alert"></div>
+        </div>
+
+        <!-- LOADING SKELETON -->
+        <div id="scanLoading" class="loading-card hidden">
+            <div class="spinner"></div>
+            <div>
+                <div class="loading-title">Inspecting TLS handshake, HTTP headers &amp; DOM trackers...</div>
+                <div class="loading-sub">Resolving DNS safely (SSRF-guarded), checking certificates, and analyzing scripts.</div>
+            </div>
+        </div>
+
+        <!-- RESULT DASHBOARD -->
+        <div id="resultDashboard" class="dashboard hidden">
+            <div id="diffBanner" class="diff-banner hidden"></div>
+
+            <div class="overview-grid">
+                <div class="card score-card">
+                    <div class="score-ring-wrap">
+                        <svg class="score-ring" width="136" height="136" viewBox="0 0 136 136">
+                            <circle class="ring-bg" cx="68" cy="68" r="56"></circle>
+                            <circle class="ring-progress" id="scoreRingCircle" cx="68" cy="68" r="56"></circle>
+                        </svg>
+                        <div class="score-center">
+                            <div class="score-number" id="scoreNumber">0</div>
+                            <div class="score-grade" id="scoreGrade">-</div>
+                        </div>
+                    </div>
+                    <div class="score-meta">
+                        <div class="domain-title" id="resultDomain">-</div>
+                        <div class="final-url" id="resultFinalUrl">-</div>
+                        <div class="chip-row" id="metaChips"></div>
+                    </div>
+                </div>
+
+                <div class="card breakdown-card">
+                    <h3>Category Breakdown</h3>
+                    <div class="bars-list" id="categoryBars"></div>
+                    <div class="action-bar">
+                        <a id="downloadReportBtn" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener">Executive HTML Report</a>
+                        <button type="button" id="copyJsonBtn" class="btn btn-secondary btn-sm">Copy JSON</button>
+                        <button type="button" id="addToWatchBtn" class="btn btn-accent btn-sm">+ Add to Watchlist</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LIVE SVG BADGE CARD -->
+            <div class="card badge-card">
+                <div class="badge-left">
+                    <div class="badge-title">Embeddable Live Trust Badge</div>
+                    <p class="muted">Drop this dynamic SVG badge into your README, status page, or customer trust center.</p>
+                </div>
+                <div class="badge-preview" id="badgePreview"></div>
+                <div class="badge-code-wrap">
+                    <code id="badgeEmbedCode"></code>
+                    <button type="button" id="copyBadgeBtn" class="btn btn-secondary btn-sm">Copy Markdown</button>
+                </div>
+            </div>
+
+            <!-- DETAIL TABS -->
+            <div class="card details-card">
+                <div class="subtabs">
+                    <button class="subtab-btn active" data-subtab="headers">Security Headers</button>
+                    <button class="subtab-btn" data-subtab="tls">TLS &amp; Certificate</button>
+                    <button class="subtab-btn" data-subtab="privacy">Trackers, Cookies &amp; Privacy</button>
+                    <button class="subtab-btn" data-subtab="remediation">One-Click Server Fixes</button>
+                </div>
+
+                <div id="subtab-headers" class="subtab-panel active"></div>
+                <div id="subtab-tls" class="subtab-panel"></div>
+                <div id="subtab-privacy" class="subtab-panel"></div>
+                <div id="subtab-remediation" class="subtab-panel"></div>
+            </div>
+        </div>
+
+        <!-- RECENT AUDITS -->
+        <div class="card history-card">
+            <div class="card-head">
+                <div>
+                    <h3>Recent Audits</h3>
+                    <p class="muted">Click any previous snapshot to inspect or compare baseline drift.</p>
+                </div>
+                <button type="button" id="refreshHistoryBtn" class="btn btn-secondary btn-sm">Refresh</button>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                    <tr>
+                        <th>Domain</th>
+                        <th>Score</th>
+                        <th>Grade</th>
+                        <th>Trackers</th>
+                        <th>TLS Days</th>
+                        <th>Duration</th>
+                        <th>Audited</th>
+                    </tr>
+                    </thead>
+                    <tbody id="recentAuditsBody">
+                    <tr><td colspan="7" class="muted center-cell">Loading audit history...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- TAB 2: DRIFT & WATCHLIST -->
+    <section id="tab-watchlist" class="tab-panel">
+        <div class="split-grid">
+            <div class="card">
+                <h3>Register Domain for Drift Monitoring</h3>
+                <p class="muted">Track score regressions, expiring SSL certificates, and newly injected third-party trackers.</p>
+                <form id="watchForm" class="stack-form">
+                    <label>
+                        <span>Target Domain or URL</span>
+                        <input type="text" id="watchUrlInput" placeholder="https://example.com" required>
+                    </label>
+                    <div class="two-col">
+                        <label>
+                            <span>Check Interval (minutes)</span>
+                            <input type="number" id="watchIntervalInput" value="1440" min="15" max="43200">
+                        </label>
+                        <label>
+                            <span>Alert if Score Below</span>
+                            <input type="number" id="watchThresholdInput" value="80" min="10" max="100">
+                        </label>
+                    </div>
+                    <label>
+                        <span>n8n Webhook URL (optional)</span>
+                        <input type="url" id="watchWebhookInput" placeholder="https://your-n8n.example.com/webhook/trustaudit-alert">
+                    </label>
+                    <button type="submit" class="btn btn-primary">Add Watch Target</button>
+                </form>
+                <div id="watchMessage" class="alert hidden"></div>
+            </div>
+
+            <div class="card">
+                <div class="card-head">
+                    <div>
+                        <h3>Run Continuous Watch Sweep</h3>
+                        <p class="muted">Trigger the exact sweep endpoint that n8n calls on a schedule.</p>
+                    </div>
+                    <button type="button" id="runDueBtn" class="btn btn-accent">Run All Watches Now</button>
+                </div>
+                <div id="sweepOutput" class="code-box muted">Click "Run All Watches Now" to evaluate all monitored targets and fire drift alerts.</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head">
+                <h3>Monitored Targets</h3>
+                <button type="button" id="refreshWatchesBtn" class="btn btn-secondary btn-sm">Refresh</button>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                    <tr>
+                        <th>Domain</th>
+                        <th>Last Score</th>
+                        <th>Trackers</th>
+                        <th>TLS Expiry</th>
+                        <th>Alert Threshold</th>
+                        <th>Webhook</th>
+                        <th>Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody id="watchesBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head">
+                <h3>Outbound Webhook Event Log</h3>
+                <button type="button" id="refreshEventsBtn" class="btn btn-secondary btn-sm">Refresh</button>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Event</th>
+                        <th>Domain</th>
+                        <th>Delivery</th>
+                        <th>Summary</th>
+                    </tr>
+                    </thead>
+                    <tbody id="webhookEventsBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- TAB 3: n8n AUTOMATION -->
+    <section id="tab-n8n" class="tab-panel">
+        <div class="split-grid">
+            <div class="card">
+                <h3>Test Your n8n Webhook Endpoint</h3>
+                <p class="muted">Send a sample compliance drift &amp; SSL expiry alert directly to an n8n Webhook Trigger node.</p>
+                <form id="testWebhookForm" class="stack-form">
+                    <label>
+                        <span>n8n Webhook URL</span>
+                        <input type="url" id="testWebhookUrl" placeholder="http://localhost:5678/webhook-test/trustaudit">
+                    </label>
+                    <label>
+                        <span>Simulated Domain</span>
+                        <input type="text" id="testWebhookDomain" value="acme-saas.io">
+                    </label>
+                    <button type="submit" class="btn btn-primary">Dispatch Test Alert</button>
+                </form>
+                <div id="testWebhookResult" class="code-box muted" style="margin-top: 14px;">Ready to test n8n webhook delivery.</div>
+            </div>
+
+            <div class="card">
+                <h3>How TrustAudit + n8n Work Together</h3>
+                <ul class="feature-list">
+                    <li><strong>Scheduled Watch Polling:</strong> n8n Schedule Trigger calls <code>POST /api/v1/watches/run-due?force=true</code> every day/hour, inspects <code>alertsTriggered</code>, and routes failures to Slack, Email, or Telegram.</li>
+                    <li><strong>Real-Time Webhook Alerts:</strong> When a monitored domain drops below its score threshold, adds new tracking pixels, or gets within 14 days of TLS expiry, TrustAudit pushes JSON directly to your n8n Webhook node.</li>
+                    <li><strong>CI/CD Post-Deploy Gate:</strong> GitHub Actions or n8n calls <code>POST /api/v1/audits</code> after production deploys to fail or notify if security headers regressed.</li>
+                </ul>
+                <div id="n8nEndpointHints" class="code-box" style="margin-top: 12px;"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head">
+                <div>
+                    <h3>Ready-to-Import n8n Workflow Blueprints</h3>
+                    <p class="muted">Copy or download these workflow JSON templates (also saved in the repo's <code>/n8n</code> directory).</p>
+                </div>
+                <button type="button" id="copyN8nBlueprintBtn" class="btn btn-secondary btn-sm">Copy Scheduled Monitor JSON</button>
+            </div>
+            <pre id="n8nBlueprintPreview" class="code-pre"></pre>
+        </div>
+    </section>
+
+    <!-- TAB 4: PRICING & API -->
+    <section id="tab-pricing" class="tab-panel">
+        <div class="pricing-grid">
+            <div class="card price-card">
+                <div class="tier-badge">Free</div>
+                <div class="price-tag">$0<span>/mo</span></div>
+                <p class="muted">Instant audits for indie makers &amp; open-source repos.</p>
+                <ul class="feature-list">
+                    <li>25 API audits / day</li>
+                    <li>Full TLS, header &amp; tracker report</li>
+                    <li>Embeddable SVG trust badge</li>
+                    <li>Printable HTML executive report</li>
+                </ul>
+                <button type="button" class="btn btn-secondary generate-key-btn" data-tier="FREE">Generate Free API Key</button>
+            </div>
+
+            <div class="card price-card featured">
+                <div class="tier-badge pro">Pro Continuous Watch</div>
+                <div class="price-tag">$19<span>/mo</span></div>
+                <p class="muted">Automated compliance monitoring for SaaS &amp; DevSecOps teams.</p>
+                <ul class="feature-list">
+                    <li>1,000 API audits / day</li>
+                    <li>Continuous domain drift watchlists</li>
+                    <li>n8n / Slack / Email webhook alerts</li>
+                    <li>Baseline diff &amp; header regression logs</li>
+                </ul>
+                <button type="button" class="btn btn-primary generate-key-btn" data-tier="PRO">Generate Pro Demo Key</button>
+            </div>
+
+            <div class="card price-card">
+                <div class="tier-badge">Agency</div>
+                <div class="price-tag">$79<span>/mo</span></div>
+                <p class="muted">Client compliance auditing &amp; automated security retainers.</p>
+                <ul class="feature-list">
+                    <li>Unlimited client domains</li>
+                    <li>Multi-tenant n8n workflow packs</li>
+                    <li>Scheduled PDF/HTML client packets</li>
+                    <li>Priority custom tracker rules</li>
+                </ul>
+                <button type="button" class="btn btn-secondary generate-key-btn" data-tier="PRO">Issue Agency Demo Key</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head">
+                <div>
+                    <h3>Issued API Keys &amp; Daily Quota Metering</h3>
+                    <p class="muted">Click "Use Key" to attach <code>X-API-Key</code> to live scanner requests and watch real-time metering.</p>
+                </div>
+                <button type="button" id="clearKeyBtn" class="btn btn-secondary btn-sm">Use Anonymous Tier</button>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                    <tr>
+                        <th>API Key</th>
+                        <th>Tier</th>
+                        <th>Usage Today</th>
+                        <th>Created</th>
+                        <th>Action</th>
+                    </tr>
+                    </thead>
+                    <tbody id="apiKeysBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>REST API Quick Reference</h3>
+            <pre class="code-pre" id="apiDocsSnippet"></pre>
+        </div>
+    </section>
+</main>
+
+<footer class="footer">
+    <div class="container footer-inner">
+        <span>TrustAudit &mdash; Built with Java 8, Spring Boot 2.7, Jsoup &amp; H2</span>
+        <span>SSRF-Protected Live Compliance &amp; n8n Drift Engine</span>
+    </div>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>
