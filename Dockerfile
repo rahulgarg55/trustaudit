@@ -1,10 +1,10 @@
-# Multi-stage build targeting Java 8 (Eclipse Temurin)
-FROM maven:3.8.8-eclipse-temurin-8-alpine AS build
+# Multi-stage build compiling Java 8 bytecode (--release 8) and running on Eclipse Temurin JRE 8
+FROM maven:3.9-eclipse-temurin-17-alpine AS build
 WORKDIR /app
 COPY pom.xml .
 RUN mvn -B -q dependency:go-offline
 COPY src ./src
-RUN mvn -B -q package -DskipTests
+RUN mvn -B -q package -DskipTests -Dmaven.compiler.release=8
 
 FROM eclipse-temurin:8-jre-alpine
 WORKDIR /app
